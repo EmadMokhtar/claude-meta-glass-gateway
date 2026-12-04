@@ -13,7 +13,7 @@ The gateway:
 The iPhone app is in [claude-meta-glass-ios](https://github.com/EmadMokhtar/claude-meta-glass-ios).
 The full design is in [docs/PLAN.md](docs/PLAN.md).
 Every decision, including each difference from the plan, is an ADR (architecture decision record) in [docs/adr/](docs/adr/README.md).
-Decisions from before the ADRs are in [docs/decisions.md](docs/decisions.md).
+The mapping from the plan's names to the names in the code is in [docs/decisions.md](docs/decisions.md).
 
 ## Status
 
@@ -179,7 +179,7 @@ internal/claude/      small interface over the Anthropic Go SDK, plus a fake for
 internal/sse/         writes SSE events, flushes, sends the keep-alive comment
 api/openapi.yaml      the contract with the app
 prompts/system.md     the system prompt, loaded at start-up
-docs/                 the plan, the ADRs (docs/adr/) and the older list of decisions
+docs/                 the plan, the ADRs (docs/adr/) and the name mapping
 ```
 
 ## Problems and fixes

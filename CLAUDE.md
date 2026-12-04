@@ -7,7 +7,7 @@ It holds the Claude API key, keeps conversation history in memory, and streams a
 
 - `docs/PLAN.md`: the full project plan. It uses the working name "Lookout". `docs/decisions.md` maps the old names to the names in the code.
 - `docs/adr/`: one ADR (architecture decision record) per decision. Read the list in `docs/adr/README.md`.
-- `docs/decisions.md`: the decisions made before the ADRs started.
+- `docs/decisions.md`: the mapping from the plan's names to the names in the code.
 - `api/openapi.yaml`: the contract with the iOS app (repository `EmadMokhtar/claude-meta-glass-ios`). This repository owns it. Change it here first; the iOS client follows.
 
 ## Status

@@ -21,10 +21,10 @@ that someone could later question.
 - Do not change the decision in an accepted ADR. To change a decision, write a new ADR, and set the
   status of the old one to "Superseded by" the new one.
 
-`docs/decisions.md` keeps the name mapping and the decisions made before this ADR. New decisions go only into ADRs.
+`docs/decisions.md` keeps only the name mapping. Its earlier table rows became ADRs 0002 to 0019.
 
 ## Consequences
 
 - Each decision keeps its context and the alternatives, so it can be checked again later.
 - Writing an ADR takes more time than one table row. Small decisions still get an ADR, but a short one is fine.
-- The decisions before this ADR stay in `docs/decisions.md` as one-line rows, without the full context.
+- ADRs 0002 to 0019 were written after their decisions, from the one-line rows, the code and the commit history.
