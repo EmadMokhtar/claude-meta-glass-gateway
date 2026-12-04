@@ -16,7 +16,9 @@ Milestone 1 is built and waits for the human check: `POST /v1/turns` for text wi
 
 ## Commands
 
-- `make run`: run the gateway (loads `.env` when it exists)
+- `make run`: run the gateway. Settings come from `.env`; the two secrets come from 1Password through `op run` and
+  `.env.op`. `make run SECRETS=env` skips 1Password.
+- `make test-integration`: the one test that calls the real Claude API, with the key from 1Password
 - `make test`: `go test -race` for all packages. The integration test in `internal/claude` runs only when
   `ANTHROPIC_API_KEY` is set.
 - `make lint`: golangci-lint v2, config in `.golangci.yml`. The Makefile pins the version and builds it with
@@ -49,5 +51,8 @@ Milestone 1 is built and waits for the human check: `POST /v1/turns` for text wi
 
 - `ANTHROPIC_API_KEY` and `GATEWAY_TOKEN` come only from the environment. Never log them. Never commit them.
 - `.env` is in `.gitignore`. Do not read or print `.env`.
+- Locally the secrets live in 1Password, in the fields `CMG_ANTHROPIC_API_KEY` and `CMG_GATEWAY_TOKEN`.
+  `.env.op` holds only `op://` references and is in Git. Never put a secret value in `.env.op`.
+  Do not run `op read` or `op run` yourself: they show or pass the real secrets.
 - Compare the gateway token in constant time (`crypto/subtle`).
 - Never log images. Log the user's text only when `LOG_CONTENT=true`.

@@ -28,21 +28,37 @@ Differences from the plan are in [docs/decisions.md](docs/decisions.md).
 - Go 1.27 or later
 - No separate linter install. `make lint` builds the pinned [golangci-lint](https://golangci-lint.run) v2 with `go run`.
   The first run compiles it (about one minute). Later runs use Go's build cache.
+- The [1Password CLI](https://www.1password.dev/cli/) (`op`), signed in. `make run` reads the two secrets from 1Password.
+  Without 1Password, use `make run SECRETS=env` and put the secrets in `.env`.
 - Docker, optional, for the container image
 - A Claude API key, from Milestone 1. Create it in the Claude Console at platform.claude.com. Billing must be active. Set a spending limit.
 
 ## Run on your Mac
 
+The two secrets live in 1Password, not in a file. In the 1Password app, create an item named
+`claude-meta-glass-gateway` in the vault `Private`, with two password fields:
+
+| Field | Value |
+| --- | --- |
+| `CMG_ANTHROPIC_API_KEY` | The Claude API key |
+| `CMG_GATEWAY_TOKEN` | A random value of at least 32 characters. `openssl rand -hex 32` prints one. |
+
+The file [`.env.op`](.env.op) holds only references to these fields (`op://vault/item/field`), so it is in Git.
+`make run` passes it to `op run`, which reads the values and gives them to the gateway as environment variables.
+Nothing is written to disk. For another vault or item name, set `CMG_OP_VAULT` and `CMG_OP_ITEM`, for example
+`make run CMG_OP_VAULT=Work`.
+
+This command prints the token, which checks that the reference works:
+
+```bash
+op read "op://Private/claude-meta-glass-gateway/CMG_GATEWAY_TOKEN"
+```
+
+The settings that are not secret go in `.env`:
+
 ```bash
 cp .env.example .env
 ```
-
-```bash
-openssl rand -hex 32
-```
-
-The second command prints a random value. Edit `.env`. Set `ANTHROPIC_API_KEY`, and set `GATEWAY_TOKEN` to that random value.
-The gateway does not start without them. The token must be at least 32 characters.
 
 ```bash
 make run
@@ -67,9 +83,10 @@ ipconfig getifaddr en0
 
 | Target | What it does |
 | --- | --- |
-| `make run` | Runs the gateway. Loads `.env` when it exists. |
+| `make run` | Runs the gateway. Settings from `.env`, secrets from 1Password. `make run SECRETS=env` takes the secrets from `.env` or the shell instead. |
 | `make build` | Builds the binary into `bin/gateway`. |
 | `make test` | Runs all tests with the race detector. |
+| `make test-integration` | Runs the one test that calls the real Claude API, with the key from 1Password. |
 | `make vet` | Runs `go vet`. |
 | `make lint` | Runs the pinned golangci-lint, built with this module's Go version. To use your own binary: `make lint GOLANGCI_LINT=golangci-lint`. |
 | `make fmt` | Formats the code with gofmt and goimports. |
@@ -82,8 +99,10 @@ ipconfig getifaddr en0
 make docker
 ```
 
+`op run` puts the secrets in the environment of `docker`, and `-e NAME` without a value passes them into the container:
+
 ```bash
-docker run --rm -p 8080:8080 --env-file .env claude-meta-glass-gateway:dev
+CMG_OP_VAULT=Private CMG_OP_ITEM=claude-meta-glass-gateway op run --env-file=.env.op -- docker run --rm -p 8080:8080 --env-file .env -e ANTHROPIC_API_KEY -e GATEWAY_TOKEN claude-meta-glass-gateway:dev
 ```
 
 The image has no shell and runs as a non-root user.
@@ -122,10 +141,10 @@ This repository owns it. When the contract changes, the gateway changes first, a
 
 Every `/v1` request needs `Authorization: Bearer <GATEWAY_TOKEN>`.
 
-Try it with `curl` while `make run` is running. Load the token from `.env` first:
+Try it with `curl` while `make run` is running. Put the token in this terminal's environment first:
 
 ```bash
-set -a; . ./.env; set +a
+export GATEWAY_TOKEN="$(op read "op://Private/claude-meta-glass-gateway/CMG_GATEWAY_TOKEN")"
 ```
 
 ```bash
@@ -139,10 +158,11 @@ curl -N http://localhost:8080/v1/turns \
 
 `make test` runs all tests with a fake Claude client. They need no key and no network.
 
-One integration test calls the real Claude API. It runs only when `ANTHROPIC_API_KEY` is set, and costs a few hundred tokens:
+One integration test calls the real Claude API. It runs only when `ANTHROPIC_API_KEY` is set, and costs a few hundred tokens.
+This target gets the key from 1Password:
 
 ```bash
-set -a; . ./.env; set +a; go test -race -count=1 -run Integration -v ./internal/claude/
+make test-integration
 ```
 
 ## Layout
@@ -165,7 +185,8 @@ docs/                 the plan and the list of decisions
 | What you see | Likely cause | Fix |
 | --- | --- | --- |
 | The app cannot reach the gateway | Wrong address, or the phone is on another network | Check the address. For local use, the phone and the Mac must be on the same Wi-Fi. |
-| The gateway answers `401` | The tokens do not match | Copy the token again. |
+| The gateway answers `401` | The tokens do not match | Read the token again with `op read`. |
+| `make run` fails with an `op` error | 1Password is locked, or the vault, item or field name is wrong | Unlock 1Password. Check the names with `op read`. |
 | The gateway answers `409` with `session_busy` | A turn of the same session is still running | Wait for `done` or `error`, or close the first stream. |
 | The gateway does not start: `GATEWAY_TOKEN must be at least 32 characters` | The token is too short | Create one with `openssl rand -hex 32`. |
 | The answer arrives all at once | A proxy buffers the stream | Turn off response buffering in the proxy. |
