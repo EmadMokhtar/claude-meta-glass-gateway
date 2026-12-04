@@ -1,10 +1,12 @@
-# Decisions and differences from the plan
+# Name mapping
 
-[PLAN.md](PLAN.md) is the plan from 2 December 2026. This file lists every place where this repository differs from the plan, with one sentence of reason.
+[PLAN.md](PLAN.md) is the plan from 2 December 2026. It uses the working name "Lookout".
+This file maps the plan's names to the names in the code.
 
-## Name mapping
+Every decision, including each difference from the plan, is an ADR in [adr/](adr/README.md).
+This file had a table of decisions until 4 December 2026; those rows are now ADRs 0002 to 0019.
 
-The plan uses the working name "Lookout". The project is now "Claude Meta Glass".
+The project is now "Claude Meta Glass" ([ADR 0002](adr/0002-project-name-claude-meta-glass.md)).
 
 | Plan name | Name here |
 | --- | --- |
@@ -18,12 +20,3 @@ The plan uses the working name "Lookout". The project is now "Claude Meta Glass"
 | `Lookout.entitlements` | `ClaudeMetaGlass.entitlements` |
 | `lookout://` | `claudemetaglass://` |
 | "Hey Meta, open the Lookout app" | "Hey Meta, open the Claude Meta Glass app" |
-
-## Differences
-
-| Date | Difference | Reason |
-| --- | --- | --- |
-| 2026-12-04 | The project name is "Claude Meta Glass" instead of "Lookout" (decision D2). | The owner chose the name. |
-| 2026-12-04 | A copy of the plan is in `docs/PLAN.md` in each repository, not only in the working folder. | Claude Code sessions in the cloud see only the repository, so the plan must be inside it. |
-| 2026-12-04 | `api/openapi.yaml` and `prompts/system.md` exist from Milestone 0. The plan adds them in Milestone 1. | They are in the plan's repository layout. The contract has only `/healthz` for now, and the prompt is the plan's text. |
-| 2026-12-04 | The run image is `gcr.io/distroless/static-debian13:nonroot`. | The plan names no base image. Distroless has no shell, which makes the image small and safe. |
