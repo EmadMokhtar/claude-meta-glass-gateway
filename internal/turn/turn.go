@@ -109,8 +109,9 @@ type Turn struct {
 	ID string
 }
 
-// Abort releases the session without running the turn. Use it when the
-// SSE stream cannot start. Do not call Run afterwards.
+// Abort releases the session without saving anything. Use it when the SSE
+// stream cannot start, and defer it as a guard against panics. After Run
+// has ended the turn, Abort does nothing. Do not call Run after Abort.
 func (t *Turn) Abort() {
 	t.session.Abort()
 }

@@ -51,14 +51,19 @@ func (h *handlers) postTurn(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, codeSessionBusy, "Another turn of this session is still running.")
 		return
 	}
+	// Run releases the session on every normal path. This defer also
+	// releases it after a panic, which net/http recovers; otherwise the
+	// session would stay busy for ever. A second release does nothing.
+	defer tr.Abort()
 
 	stream, err := sse.NewWriter(w)
 	if err != nil {
-		tr.Abort()
 		h.opts.Logger.ErrorContext(r.Context(), "start SSE stream", "request_id", requestIDFrom(r.Context()), "error", err)
 		return
 	}
 	stopKeepAlive := stream.KeepAlive(h.opts.KeepAlive)
+	// Deferred too, so that nothing writes to the response after a panic.
+	defer stopKeepAlive()
 	res := tr.Run(r.Context(), req.Text, stream)
 	stopKeepAlive()
 

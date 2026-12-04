@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"iter"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -468,4 +469,34 @@ func TestPostTurnUpstreamErrorEvent(t *testing.T) {
 	if strings.Contains(last.Data, "overloaded_error") {
 		t.Errorf("error event %s contains upstream details", last.Data)
 	}
+}
+
+// panicClient is a Claude client that panics, like a bug in the SDK.
+type panicClient struct{}
+
+func (panicClient) Stream(context.Context, claude.Request) iter.Seq2[claude.Event, error] {
+	return func(func(claude.Event, error) bool) { panic("bug in the client") }
+}
+
+func TestPanicReleasesTheSession(t *testing.T) {
+	h := newHarness(t, claude.NewFake(), nil)
+	h.handler = NewRouter(Options{
+		Logger:       slog.New(slog.NewJSONHandler(h.logs, nil)),
+		GatewayToken: testToken,
+		MaxBodyBytes: 1 << 20,
+		Turns:        turn.NewService(panicClient{}, h.store, "system prompt", time.Minute),
+		Sessions:     h.store,
+	})
+
+	func() {
+		// net/http recovers a panic in a handler; the recorder does not.
+		defer func() { _ = recover() }()
+		h.postTurn(t, turnBody("test-1", "hi"))
+	}()
+
+	tr, err := h.store.Begin("test-1")
+	if err != nil {
+		t.Fatalf("Begin() after the panic: error = %v, want the session free", err)
+	}
+	tr.Abort()
 }
