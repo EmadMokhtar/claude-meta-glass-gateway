@@ -4,7 +4,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -178,4 +180,80 @@ func TestNewWriterNeedsFlush(t *testing.T) {
 	if !errors.Is(err, http.ErrNotSupported) {
 		t.Errorf("NewWriter() error = %v, want http.ErrNotSupported", err)
 	}
+}
+
+// stuckWriter is a ResponseWriter whose Write blocks until the write
+// deadline passes, like a connection to a phone that stopped reading.
+// It records every deadline that is set.
+type stuckWriter struct {
+	header    http.Header
+	mu        sync.Mutex
+	deadline  time.Time
+	deadlines []time.Time
+	stuck     bool // when false, writes succeed at once
+}
+
+func (w *stuckWriter) Header() http.Header { return w.header }
+func (w *stuckWriter) WriteHeader(int)     {}
+func (w *stuckWriter) FlushError() error   { return nil }
+
+func (w *stuckWriter) SetWriteDeadline(t time.Time) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.deadline = t
+	w.deadlines = append(w.deadlines, t)
+	return nil
+}
+
+func (w *stuckWriter) Write(b []byte) (int, error) {
+	w.mu.Lock()
+	stuck, deadline := w.stuck, w.deadline
+	w.mu.Unlock()
+	if !stuck {
+		return len(b), nil
+	}
+	if deadline.IsZero() {
+		select {} // Blocks for ever, like a write without a deadline.
+	}
+	time.Sleep(time.Until(deadline))
+	return 0, os.ErrDeadlineExceeded
+}
+
+func TestWriteDeadline(t *testing.T) {
+	t.Run("a stuck write fails after the deadline", func(t *testing.T) {
+		sw := &stuckWriter{header: http.Header{}, stuck: true}
+		w, err := NewWriter(sw)
+		if err != nil {
+			t.Fatalf("NewWriter() error = %v", err)
+		}
+		w.writeTimeout = 20 * time.Millisecond
+
+		done := make(chan error, 1)
+		go func() { done <- w.Event("delta", map[string]string{"text": "x"}) }()
+
+		select {
+		case err := <-done:
+			if !errors.Is(err, os.ErrDeadlineExceeded) {
+				t.Errorf("Event() error = %v, want os.ErrDeadlineExceeded", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("Event() is still blocked: no write deadline")
+		}
+	})
+
+	t.Run("the deadline is cleared after a good write", func(t *testing.T) {
+		sw := &stuckWriter{header: http.Header{}}
+		w, err := NewWriter(sw)
+		if err != nil {
+			t.Fatalf("NewWriter() error = %v", err)
+		}
+
+		if err := w.Comment("keep-alive"); err != nil {
+			t.Fatalf("Comment() error = %v", err)
+		}
+
+		if len(sw.deadlines) != 2 || sw.deadlines[0].IsZero() || !sw.deadlines[1].IsZero() {
+			t.Errorf("deadlines = %v, want one set and then one cleared", sw.deadlines)
+		}
+	})
 }
