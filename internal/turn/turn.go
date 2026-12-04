@@ -7,6 +7,7 @@
 package turn
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -214,7 +215,8 @@ stream:
 
 	case writeErr != nil || ctx.Err() != nil:
 		res.Outcome = OutcomeInterrupted
-		res.Err = errors.Join(writeErr, streamErr, context.Cause(ctx))
+		// The first cause is enough: the others follow from it.
+		res.Err = cmp.Or(writeErr, streamErr, context.Cause(ctx))
 		if strings.TrimSpace(answer.Text) != "" {
 			t.session.Commit(userMsg, answer)
 			res.Saved = true
