@@ -108,6 +108,12 @@ type Turn struct {
 	ID string
 }
 
+// Abort releases the session without running the turn. Use it when the
+// SSE stream cannot start. Do not call Run afterwards.
+func (t *Turn) Abort() {
+	t.session.Abort()
+}
+
 // Outcome is how a turn ended.
 type Outcome string
 
