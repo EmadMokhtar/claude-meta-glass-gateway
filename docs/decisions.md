@@ -2,6 +2,9 @@
 
 [PLAN.md](PLAN.md) is the plan from 2 December 2026. This file lists every place where this repository differs from the plan, with one sentence of reason.
 
+> From 4 December 2026, every new decision is an ADR in [adr/](adr/README.md) ([ADR 0001](adr/0001-record-decisions-as-adrs.md)).
+> This file keeps the name mapping and the decisions made before that. Do not add rows here.
+
 ## Name mapping
 
 The plan uses the working name "Lookout". The project is now "Claude Meta Glass".

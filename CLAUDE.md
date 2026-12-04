@@ -6,7 +6,8 @@ It holds the Claude API key, keeps conversation history in memory, and streams a
 ## Read first
 
 - `docs/PLAN.md`: the full project plan. It uses the working name "Lookout". `docs/decisions.md` maps the old names to the names in the code.
-- `docs/decisions.md`: every difference from the plan.
+- `docs/adr/`: one ADR (architecture decision record) per decision. Read the list in `docs/adr/README.md`.
+- `docs/decisions.md`: the decisions made before the ADRs started.
 - `api/openapi.yaml`: the contract with the iOS app (repository `EmadMokhtar/claude-meta-glass-ios`). This repository owns it. Change it here first; the iOS client follows.
 
 ## Status
@@ -36,7 +37,10 @@ Milestone 1 is built and waits for the human check: `POST /v1/turns` for text wi
 - Write the tests with the fake Claude client before the handlers.
 - Small commits, one topic each.
 - Say clearly what you could not test.
-- Record every difference from the plan in `docs/decisions.md`, with one sentence of reason.
+- Record every decision in an ADR in `docs/adr/`, in the same commit as the change. A decision is every difference
+  from the plan, and every choice of design, library, tool or behaviour that someone could later question.
+  Copy `docs/adr/template.md`, use the next number, and add the ADR to the list in `docs/adr/README.md`.
+  Never change the decision of an accepted ADR: write a new ADR that supersedes it. Rules: `docs/adr/0001-record-decisions-as-adrs.md`.
 
 ## Go rules
 
