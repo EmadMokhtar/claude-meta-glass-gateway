@@ -16,16 +16,16 @@ Milestone 1 is built and waits for the human check: `POST /v1/turns` for text wi
 
 ## Commands
 
-- `make run`: run the gateway. Settings come from `.env`; the two secrets come from 1Password through `op run` and
-  `.env.op`. `make run SECRETS=env` skips 1Password.
-- `make test-integration`: the one test that calls the real Claude API, with the key from 1Password
-- `make test`: `go test -race` for all packages. The integration test in `internal/claude` runs only when
+- `just run`: run the gateway. Settings come from `.env`; the two secrets come from 1Password through `op run` and
+  `.env.op`. `just secrets=env run` skips 1Password.
+- `just test-integration`: the one test that calls the real Claude API, with the key from 1Password
+- `just test`: `go test -race` for all packages. The integration test in `internal/claude` runs only when
   `ANTHROPIC_API_KEY` is set.
-- `make lint`: golangci-lint v2, config in `.golangci.yml`. The Makefile pins the version and builds it with
+- `just lint`: golangci-lint v2, config in `.golangci.yml`. The justfile pins the version and builds it with
   `go run` and this module's Go toolchain, so no install is needed. golangci-lint refuses to lint code
   newer than the Go that built it. A shim from goenv or an old brew binary can fail for this reason.
-- `make check`: vet, lint and test. Run it before every commit.
-- `make docker`: build the image
+- `just check`: vet, lint and test. Run it before every commit.
+- `just docker`: build the image
 
 ## How to work
 
