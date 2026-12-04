@@ -14,6 +14,12 @@ linters:
     - revive
     - unconvert
     - unparam
+  exclusions:
+    rules:
+      # Tests use fake keys and tokens. G101 reports them as hardcoded credentials.
+      - path: _test\.go
+        linters: [gosec]
+        text: G101
 
 formatters:
   enable:
