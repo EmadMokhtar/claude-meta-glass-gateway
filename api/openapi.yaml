@@ -1,0 +1,34 @@
+openapi: 3.1.0
+info:
+  title: Claude Meta Glass gateway API
+  version: 0.1.0
+  description: |
+    The contract between the Claude Meta Glass iOS app and the gateway.
+    The gateway repository owns this file. When the contract changes, the
+    gateway changes first, and the iOS client follows.
+
+    Milestone 0 has only the health check. Milestone 1 adds POST /v1/turns
+    and DELETE /v1/sessions/{session_id}. Milestone 6 adds
+    POST /v1/turns/{turn_id}/tool-results.
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Liveness check
+      description: Needs no authentication.
+      responses:
+        "200":
+          description: The gateway is running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
