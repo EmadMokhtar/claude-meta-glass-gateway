@@ -136,10 +136,10 @@ func (c Config) LogValue() slog.Value {
 		slog.Int64("max_tokens", c.MaxTokens),
 		slog.String("system_prompt_file", c.SystemPromptFile),
 		slog.String("listen_addr", c.ListenAddr),
-		slog.Duration("session_ttl", c.SessionTTL),
+		slog.String("session_ttl", c.SessionTTL.String()),
 		slog.Int("max_history_messages", c.MaxHistoryMessages),
 		slog.Int64("max_body_bytes", c.MaxBodyBytes),
-		slog.Duration("upstream_timeout", c.UpstreamTimeout),
+		slog.String("upstream_timeout", c.UpstreamTimeout.String()),
 		slog.Bool("log_content", c.LogContent),
 	)
 }
