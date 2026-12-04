@@ -15,8 +15,9 @@ import (
 // The plan asks for no extended thinking, so that the first spoken word
 // comes fast. Current models such as claude-sonnet-5-5 reject
 // thinking {"type": "disabled"}. At effort "low" they skip thinking on most
-// simple requests, and this setting works on every current model, so
-// CLAUDE_MODEL can still be changed freely. See docs/decisions.md.
+// simple requests. The setting works on claude-sonnet-5-5, claude-haiku-5-5
+// and other models from Claude 4.6 on; Claude Haiku 4.5 and Sonnet 4.5
+// reject it. See docs/adr/0008-low-effort-instead-of-disabled-thinking.md.
 const Effort = anthropic.OutputConfigEffortLow
 
 // Anthropic is the Client for the real Claude API.
