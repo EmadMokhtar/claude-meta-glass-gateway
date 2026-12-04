@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+Go HTTP service between the Claude Meta Glass iPhone app and the Claude API.
+It holds the Claude API key, keeps conversation history in memory, and streams answers to the app as SSE.
+
+## Read first
+
+- `docs/PLAN.md`: the full project plan. It uses the working name "Lookout". `docs/decisions.md` maps the old names to the names in the code.
+- `docs/decisions.md`: every difference from the plan.
+- `api/openapi.yaml`: the contract with the iOS app (repository `EmadMokhtar/claude-meta-glass-ios`). This repository owns it. Change it here first; the iOS client follows.
+
+## Status
+
+Milestone 0 is done: a server with only `GET /healthz`. Next: Milestone 1, text turns with Claude.
+
+## Commands
+
+- `make run`: run the gateway (loads `.env` when it exists)
+- `make test`: `go test -race` for all packages
+- `make lint`: golangci-lint v2, config in `.golangci.yml`
+- `make check`: vet, lint and test. Run it before every commit.
+- `make docker`: build the image
+
+## How to work
+
+- Work on one milestone at a time. Stop at the end of the milestone and wait for the human check.
+- Read the milestone and the design section it refers to in `docs/PLAN.md` before you write code.
+- Keep the decisions D1 to D11 of the plan. If one looks wrong, stop and explain. Do not change the design silently.
+- Do not write Anthropic Go SDK calls from memory. Read the README of `github.com/anthropics/anthropic-sdk-go` first.
+- Write the tests with the fake Claude client before the handlers.
+- Small commits, one topic each.
+- Say clearly what you could not test.
+- Record every difference from the plan in `docs/decisions.md`, with one sentence of reason.
+
+## Go rules
+
+- Standard library first: `net/http`, `log/slog`, `context`, `encoding/json`.
+- The only required dependency is the Anthropic Go SDK.
+- Pass `context.Context` through every call. A closed client connection must cancel the call to Claude.
+- Wrap errors with `%w`. No global variables for state.
+- Keep `http.Server` without `WriteTimeout`: answers are long SSE streams. Use contexts for time limits.
+- Table-driven tests. Use `httptest` for handlers.
+
+## Secrets and privacy
+
+- `ANTHROPIC_API_KEY` and `GATEWAY_TOKEN` come only from the environment. Never log them. Never commit them.
+- `.env` is in `.gitignore`. Do not read or print `.env`.
+- Compare the gateway token in constant time (`crypto/subtle`).
+- Never log images. Log the user's text only when `LOG_CONTENT=true`.

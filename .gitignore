@@ -1,0 +1,12 @@
+# Secrets. Never commit them.
+.env
+
+# Build and test output
+/bin/
+*.test
+coverage.out
+
+# Editors and macOS
+.DS_Store
+.idea/
+.vscode/
