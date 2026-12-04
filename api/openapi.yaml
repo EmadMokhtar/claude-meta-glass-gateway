@@ -1,21 +1,26 @@
 openapi: 3.1.0
 info:
   title: Claude Meta Glass gateway API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     The contract between the Claude Meta Glass iOS app and the gateway.
     The gateway repository owns this file. When the contract changes, the
     gateway changes first, and the iOS client follows.
 
-    Milestone 0 has only the health check. Milestone 1 adds POST /v1/turns
-    and DELETE /v1/sessions/{session_id}. Milestone 6 adds
-    POST /v1/turns/{turn_id}/tool-results.
+    Milestone 1 has POST /v1/turns for text and DELETE /v1/sessions/{session_id}.
+    Milestone 5 adds the image in POST /v1/turns. Milestone 6 adds
+    POST /v1/turns/{turn_id}/tool-results and the tool_request and paused events.
+
+    Every response has an X-Request-ID header. The app may send its own
+    X-Request-ID (1 to 64 letters, digits, dots, hyphens or underscores);
+    the gateway then uses it in its logs.
 paths:
   /healthz:
     get:
       operationId: getHealth
       summary: Liveness check
       description: Needs no authentication.
+      security: []
       responses:
         "200":
           description: The gateway is running.
@@ -23,7 +28,151 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /v1/turns:
+    post:
+      operationId: createTurn
+      summary: Start a turn and stream the answer
+      description: |
+        Sends the user's text. The gateway adds it to the session history,
+        calls Claude and streams the answer as server-sent events (SSE).
+
+        Errors found before the stream starts get a 4xx status with a JSON
+        Error body. Once the stream has started, the status is 200 and an
+        error arrives as an `error` event.
+
+        The stream is a sequence of events. Each event is an `event:` line,
+        a `data:` line with one JSON object, and an empty line:
+
+        1. `turn`, always first. Data: TurnEventData.
+        2. `delta`, zero or more times. Data: DeltaEventData. Speak the
+           pieces in order.
+        3. The stream ends with exactly one of:
+           - `done`. Data: DoneEventData. The turn is complete.
+           - `error`. Data: ErrorEventData. The turn failed and is not
+             saved in the history. Map `code` to a spoken sentence.
+
+        Lines that start with `:` are comments. The gateway sends one every
+        15 seconds on a quiet stream; ignore them. Ignore unknown event
+        names too: Milestone 6 adds `tool_request` and `paused`.
+
+        The session is free again before `done` or `error` is sent, so the
+        next turn can start as soon as the app reads one of them.
+
+        When the app closes the connection during the stream (barge-in),
+        the gateway stops the call to Claude and saves the text that was
+        already sent as the assistant's answer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TurnRequest"
+            example:
+              session_id: 0b6f7c1e-2a4d-4c59-9d0e-5a1f0e3b7c11
+              text: What does this label say?
+              locale: en-US
+              capabilities: [capture_photo]
+      responses:
+        "200":
+          description: The answer as an SSE stream.
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: SSE text. The event data objects are the SSEEvent schemas.
+              example: |
+                event: turn
+                data: {"turn_id":"turn_W5S6WRCOTFDTVO3EOZSS7PWOIS"}
+
+                event: delta
+                data: {"text":"Hello"}
+
+                event: delta
+                data: {"text":" there."}
+
+                event: done
+                data: {"stop_reason":"end_turn","usage":{"input_tokens":42,"output_tokens":7},"timing_ms":{"first_token":304,"total":1521}}
+
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Another turn of this session is still running. Code `session_busy`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: session_busy
+                message: Another turn of this session is still running.
+        "413":
+          description: The body is larger than MAX_BODY_BYTES. Code `payload_too_large`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/sessions/{session_id}:
+    delete:
+      operationId: deleteSession
+      summary: Forget the conversation
+      description: |
+        Removes the session history. Answers 204 also when the session does
+        not exist. A turn that is running keeps going, but its result is not
+        saved.
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/SessionID"
+      responses:
+        "204":
+          description: The session is gone.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+security:
+  - gatewayToken: []
 components:
+  securitySchemes:
+    gatewayToken:
+      type: http
+      scheme: bearer
+      description: The GATEWAY_TOKEN of the gateway. Every /v1 request needs it.
+  headers:
+    RequestID:
+      description: The ID of this request in the gateway logs.
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: The request is not valid. Code `bad_request`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: bad_request
+            message: text must not be empty.
+    Unauthorized:
+      description: The gateway token is missing or wrong. Code `unauthorized`.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+            const: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: unauthorized
+            message: The gateway token is missing or wrong.
   schemas:
     Health:
       type: object
@@ -32,3 +181,156 @@ components:
         status:
           type: string
           const: ok
+    SessionID:
+      type: string
+      description: Chosen by the app, for example a UUID. One conversation.
+      pattern: "^[A-Za-z0-9._-]{1,128}$"
+    TurnRequest:
+      type: object
+      required: [session_id, text]
+      description: Unknown fields are ignored.
+      properties:
+        session_id:
+          $ref: "#/components/schemas/SessionID"
+        text:
+          type: string
+          minLength: 1
+          description: What the user said. Must contain more than white space.
+        locale:
+          type: string
+          description: The recognizer locale, for example en-US. Accepted, not used yet.
+        capabilities:
+          type: array
+          items:
+            type: string
+          description: The tools this app version can run. Accepted, not used until Milestone 6.
+        image:
+          description: Milestone 5. Until then, any value other than null is rejected with bad_request.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Image"
+    Image:
+      type: object
+      required: [media_type, data]
+      properties:
+        media_type:
+          type: string
+          enum: [image/jpeg]
+        data:
+          type: string
+          contentEncoding: base64
+    ErrorCode:
+      type: string
+      description: |
+        unauthorized, bad_request, payload_too_large and session_busy come
+        with a 4xx status. upstream_overloaded, upstream_error and timeout
+        come in an SSE error event.
+      enum:
+        - unauthorized
+        - bad_request
+        - payload_too_large
+        - session_busy
+        - upstream_overloaded
+        - upstream_error
+        - timeout
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        message:
+          type: string
+          description: For logs and people. The wording can change; branch on code.
+    SSEEvent:
+      description: One SSE event. `event` is the SSE event line, `data` the JSON of the data line.
+      oneOf:
+        - $ref: "#/components/schemas/TurnEvent"
+        - $ref: "#/components/schemas/DeltaEvent"
+        - $ref: "#/components/schemas/DoneEvent"
+        - $ref: "#/components/schemas/ErrorEvent"
+      discriminator:
+        propertyName: event
+        mapping:
+          turn: "#/components/schemas/TurnEvent"
+          delta: "#/components/schemas/DeltaEvent"
+          done: "#/components/schemas/DoneEvent"
+          error: "#/components/schemas/ErrorEvent"
+    TurnEvent:
+      type: object
+      required: [event, data]
+      properties:
+        event:
+          const: turn
+        data:
+          $ref: "#/components/schemas/TurnEventData"
+    DeltaEvent:
+      type: object
+      required: [event, data]
+      properties:
+        event:
+          const: delta
+        data:
+          $ref: "#/components/schemas/DeltaEventData"
+    DoneEvent:
+      type: object
+      required: [event, data]
+      properties:
+        event:
+          const: done
+        data:
+          $ref: "#/components/schemas/DoneEventData"
+    ErrorEvent:
+      type: object
+      required: [event, data]
+      properties:
+        event:
+          const: error
+        data:
+          $ref: "#/components/schemas/ErrorEventData"
+    TurnEventData:
+      type: object
+      required: [turn_id]
+      properties:
+        turn_id:
+          type: string
+          description: The ID of this turn. Milestone 6 uses it in /v1/turns/{turn_id}/tool-results.
+    DeltaEventData:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          description: The next piece of the answer. It can end in the middle of a word or sentence.
+    DoneEventData:
+      type: object
+      required: [stop_reason, usage, timing_ms]
+      properties:
+        stop_reason:
+          type: string
+          description: |
+            Claude's stop reason. end_turn is the normal end. max_tokens means
+            the answer was cut at MAX_TOKENS. refusal means Claude declined;
+            the turn is then not saved. Other values can appear; treat them
+            like end_turn.
+          examples: [end_turn, max_tokens, refusal]
+        usage:
+          type: object
+          required: [input_tokens, output_tokens]
+          properties:
+            input_tokens:
+              type: integer
+            output_tokens:
+              type: integer
+        timing_ms:
+          type: object
+          required: [total]
+          description: Milliseconds from the start of the call to Claude.
+          properties:
+            first_token:
+              type: integer
+              description: Until the first piece of text. Missing when no text came.
+            total:
+              type: integer
+    ErrorEventData:
+      $ref: "#/components/schemas/Error"
