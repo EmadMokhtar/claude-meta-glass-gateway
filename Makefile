@@ -3,6 +3,12 @@
 BINARY := bin/gateway
 IMAGE  := claude-meta-glass-gateway:dev
 
+GOLANGCI_LINT_VERSION := v2.15.0
+# Build golangci-lint with this module's Go version. golangci-lint refuses
+# to lint code that is newer than the Go it was built with.
+# To use your own binary instead: make lint GOLANGCI_LINT=golangci-lint
+GOLANGCI_LINT ?= GOTOOLCHAIN=$(shell go env GOVERSION) go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+
 .DEFAULT_GOAL := help
 .PHONY: help run build test vet lint fmt check docker clean
 
@@ -21,11 +27,11 @@ test: ## Run all tests with the race detector
 vet: ## Run go vet
 	go vet ./...
 
-lint: ## Run golangci-lint (install with: brew install golangci-lint)
-	golangci-lint run
+lint: ## Run golangci-lint (pinned version, no install needed)
+	$(GOLANGCI_LINT) run
 
 fmt: ## Format the code with gofmt and goimports
-	golangci-lint fmt
+	$(GOLANGCI_LINT) fmt
 
 check: vet lint test ## Run everything that must pass before a commit
 

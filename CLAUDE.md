@@ -17,7 +17,9 @@ Milestone 0 is done: a server with only `GET /healthz`. Next: Milestone 1, text 
 
 - `make run`: run the gateway (loads `.env` when it exists)
 - `make test`: `go test -race` for all packages
-- `make lint`: golangci-lint v2, config in `.golangci.yml`
+- `make lint`: golangci-lint v2, config in `.golangci.yml`. The Makefile pins the version and builds it with
+  `go run` and this module's Go toolchain, so no install is needed. golangci-lint refuses to lint code
+  newer than the Go that built it. A shim from goenv or an old brew binary can fail for this reason.
 - `make check`: vet, lint and test. Run it before every commit.
 - `make docker`: build the image
 

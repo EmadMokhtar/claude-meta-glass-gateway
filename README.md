@@ -26,7 +26,8 @@ Differences from the plan are in [docs/decisions.md](docs/decisions.md).
 ## Requirements
 
 - Go 1.27 or later
-- [golangci-lint](https://golangci-lint.run) v2: `brew install golangci-lint`
+- No separate linter install. `make lint` builds the pinned [golangci-lint](https://golangci-lint.run) v2 with `go run`.
+  The first run compiles it (about one minute). Later runs use Go's build cache.
 - Docker, optional, for the container image
 - A Claude API key, from Milestone 1. Create it in the Claude Console at platform.claude.com. Billing must be active. Set a spending limit.
 
@@ -70,7 +71,7 @@ ipconfig getifaddr en0
 | `make build` | Builds the binary into `bin/gateway`. |
 | `make test` | Runs all tests with the race detector. |
 | `make vet` | Runs `go vet`. |
-| `make lint` | Runs golangci-lint. |
+| `make lint` | Runs the pinned golangci-lint, built with this module's Go version. To use your own binary: `make lint GOLANGCI_LINT=golangci-lint`. |
 | `make fmt` | Formats the code with gofmt and goimports. |
 | `make check` | Runs vet, lint and test. Run it before every commit. |
 | `make docker` | Builds the Docker image `claude-meta-glass-gateway:dev`. |

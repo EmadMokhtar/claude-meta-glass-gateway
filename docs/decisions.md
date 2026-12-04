@@ -27,3 +27,4 @@ The plan uses the working name "Lookout". The project is now "Claude Meta Glass"
 | 2026-12-04 | A copy of the plan is in `docs/PLAN.md` in each repository, not only in the working folder. | Claude Code sessions in the cloud see only the repository, so the plan must be inside it. |
 | 2026-12-04 | `api/openapi.yaml` and `prompts/system.md` exist from Milestone 0. The plan adds them in Milestone 1. | They are in the plan's repository layout. The contract has only `/healthz` for now, and the prompt is the plan's text. |
 | 2026-12-04 | The run image is `gcr.io/distroless/static-debian13:nonroot`. | The plan names no base image. Distroless has no shell, which makes the image small and safe. |
+| 2026-12-04 | `make lint` runs golangci-lint v2.15.0 with `go run` and `GOTOOLCHAIN` set to this module's Go version. Nobody installs the linter. | A linter built with an older Go refuses to lint this module, and goenv shims hide a newer binary on `PATH`. |
