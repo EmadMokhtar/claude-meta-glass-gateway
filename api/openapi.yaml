@@ -122,7 +122,8 @@ paths:
       description: |
         Removes the session history. Answers 204 also when the session does
         not exist. A turn that is running keeps going, but its result is not
-        saved.
+        saved, and a new turn for the session gets 409 session_busy until
+        that turn ends.
       parameters:
         - name: session_id
           in: path

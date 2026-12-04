@@ -34,6 +34,9 @@ type entry struct {
 	turns    [][]claude.Message
 	lastUsed time.Time
 	busy     bool
+	// deleted is set when Delete runs during a turn. The running turn then
+	// saves nothing, and the session starts empty when the turn ends.
+	deleted bool
 }
 
 // NewStore returns an empty store. A session that is not used for ttl is
@@ -111,10 +114,12 @@ func (t *Turn) end(change func(e *entry, maxMessages int)) {
 		return
 	}
 	t.ended = true
-	// When the session was deleted during the turn, t.entry is no longer in
-	// the map. The change then goes nowhere, so a deleted conversation does
-	// not come back.
-	change(t.entry, s.maxMessages)
+	if t.entry.deleted {
+		// The app deleted the session during this turn: save nothing.
+		t.entry.deleted = false
+	} else {
+		change(t.entry, s.maxMessages)
+	}
 	t.entry.busy = false
 	t.entry.lastUsed = s.now()
 }
@@ -134,12 +139,21 @@ func trim(e *entry, maxMessages int) {
 	e.turns = slices.Delete(e.turns, 0, drop)
 }
 
-// Delete removes session id. A turn that is running keeps going, but its
-// result is not saved.
+// Delete removes the history of session id. A turn that is running keeps
+// going, but its result is not saved, and the session stays busy until that
+// turn ends, so that two turns never run at the same time in one session.
 func (s *Store) Delete(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.sessions, id)
+	e, ok := s.sessions[id]
+	switch {
+	case !ok:
+	case e.busy:
+		e.turns = nil
+		e.deleted = true
+	default:
+		delete(s.sessions, id)
+	}
 }
 
 // Sweep removes every session that was not used for the TTL and returns

@@ -327,17 +327,20 @@ func TestDeleteDuringATurn(t *testing.T) {
 	}
 
 	s.Delete("a")
-	// The app may start a new conversation at once.
-	next, err := s.Begin("a")
-	if err != nil {
-		t.Fatalf("Begin() after Delete error = %v, want a fresh session", err)
-	}
-	next.Abort()
-	// The old turn ends later. It must not bring the old history back.
-	running.Commit(user("q"), assistant("a"))
 
+	// The running turn still owns the session, so a second turn must wait.
+	if _, err := s.Begin("a"); !errors.Is(err, ErrBusy) {
+		t.Fatalf("Begin() during the deleted turn: error = %v, want ErrBusy", err)
+	}
+	// The old turn ends later. Its result and the old history are gone.
+	running.Commit(user("q"), assistant("a"))
 	if got := history(t, s, "a"); len(got) != 0 {
 		t.Errorf("history = %+v, want empty: the deleted conversation came back", got)
+	}
+	// The next conversation in the same session works normally.
+	runTurn(t, s, "a", user("New"), assistant("Fresh."))
+	if got := history(t, s, "a"); len(got) != 2 {
+		t.Errorf("history has %d messages after a new turn, want 2", len(got))
 	}
 }
 
