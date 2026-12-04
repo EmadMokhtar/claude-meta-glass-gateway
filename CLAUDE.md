@@ -12,7 +12,7 @@ It holds the Claude API key, keeps conversation history in memory, and streams a
 
 ## Status
 
-Milestone 1 is built and waits for the human check: `POST /v1/turns` for text with SSE, sessions in memory,
+Milestone 1 is done (human check passed on 2026-12-04): `POST /v1/turns` for text with SSE, sessions in memory,
 `DELETE /v1/sessions/{session_id}`. The next gateway milestone is 5, the optional image in `POST /v1/turns`.
 
 ## Commands

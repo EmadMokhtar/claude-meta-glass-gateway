@@ -20,7 +20,7 @@ The mapping from the plan's names to the names in the code is in [docs/decisions
 | Milestone | State |
 | --- | --- |
 | 0. Setup: server with only `GET /healthz` | Done |
-| 1. Text turns with Claude, sessions, SSE | Built, waiting for the human check |
+| 1. Text turns with Claude, sessions, SSE | Done |
 | 5. Optional image in `POST /v1/turns` | Later |
 | 6. `capture_photo` tool and tool results | Later |
 
@@ -33,7 +33,7 @@ The mapping from the plan's names to the names in the code is in [docs/decisions
 - The [1Password CLI](https://www.1password.dev/cli/) (`op`), signed in. `just run` reads the two secrets from 1Password.
   Without 1Password, use `just secrets=env run` and put the secrets in `.env`.
 - Docker, optional, for the container image
-- A Claude API key, from Milestone 1. Create it in the Claude Console at platform.claude.com. Billing must be active. Set a spending limit.
+- A Claude API key. Create it in the Claude Console at platform.claude.com. Billing must be active. Set a spending limit.
 
 ## Run on your Mac
 
