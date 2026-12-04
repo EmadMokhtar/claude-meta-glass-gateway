@@ -19,7 +19,7 @@ Differences from the plan are in [docs/decisions.md](docs/decisions.md).
 | Milestone | State |
 | --- | --- |
 | 0. Setup: server with only `GET /healthz` | Done |
-| 1. Text turns with Claude, sessions, SSE | Next |
+| 1. Text turns with Claude, sessions, SSE | Built, waiting for the human check |
 | 5. Optional image in `POST /v1/turns` | Later |
 | 6. `capture_photo` tool and tool results | Later |
 
@@ -42,7 +42,7 @@ openssl rand -hex 32
 ```
 
 The second command prints a random value. Edit `.env`. Set `ANTHROPIC_API_KEY`, and set `GATEWAY_TOKEN` to that random value.
-Milestone 0 does not use these two values yet.
+The gateway does not start without them. The token must be at least 32 characters.
 
 ```bash
 make run
@@ -92,18 +92,19 @@ The proxy must not buffer responses, or the SSE answer arrives all at once.
 
 ## Configuration
 
-All settings come from environment variables. Milestone 0 reads only `LISTEN_ADDR`.
+All settings come from environment variables. The gateway checks all of them at start-up and lists every problem in one error.
+The log line `gateway listening` shows the settings, without the two secrets.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | required | The Claude API key |
-| `GATEWAY_TOKEN` | required | Long random string that the app must send |
+| `GATEWAY_TOKEN` | required | Long random string that the app must send, at least 32 characters |
 | `CLAUDE_MODEL` | `claude-sonnet-5-5` | Model name |
 | `MAX_TOKENS` | `400` | Upper limit for one answer |
 | `SYSTEM_PROMPT_FILE` | `prompts/system.md` | Path of the system prompt |
 | `LISTEN_ADDR` | `:8080` | Address and port |
 | `SESSION_TTL` | `15m` | Idle time before a session is removed. TTL means time to live. |
-| `MAX_HISTORY_MESSAGES` | `40` | History size limit |
+| `MAX_HISTORY_MESSAGES` | `40` | History size limit. The oldest whole turns are removed first. At least 2. |
 | `MAX_BODY_BYTES` | `8388608` | Largest request body, 8 MB |
 | `UPSTREAM_TIMEOUT` | `60s` | Limit for one call to Claude |
 | `LOG_CONTENT` | `false` | When true, logs contain the user's text. Images are never logged. |
@@ -113,23 +114,58 @@ All settings come from environment variables. Milestone 0 reads only `LISTEN_ADD
 The contract with the app is [api/openapi.yaml](api/openapi.yaml).
 This repository owns it. When the contract changes, the gateway changes first, and the iOS app follows.
 
+| Method and path | What it does |
+| --- | --- |
+| `GET /healthz` | Liveness check, no token |
+| `POST /v1/turns` | Sends the user's text and streams the answer as SSE events: `turn`, then `delta` pieces, then `done` or `error` |
+| `DELETE /v1/sessions/{session_id}` | Forgets the conversation. Answers `204`. |
+
+Every `/v1` request needs `Authorization: Bearer <GATEWAY_TOKEN>`.
+
+Try it with `curl` while `make run` is running. Load the token from `.env` first:
+
+```bash
+set -a; . ./.env; set +a
+```
+
+```bash
+curl -N http://localhost:8080/v1/turns \
+  -H "Authorization: Bearer $GATEWAY_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"session_id":"test-1","text":"Say hello in five words.","locale":"en-US"}'
+```
+
+## Tests
+
+`make test` runs all tests with a fake Claude client. They need no key and no network.
+
+One integration test calls the real Claude API. It runs only when `ANTHROPIC_API_KEY` is set, and costs a few hundred tokens:
+
+```bash
+set -a; . ./.env; set +a; go test -race -count=1 -run Integration -v ./internal/claude/
+```
+
 ## Layout
 
 ```text
 cmd/gateway/main.go   start-up: read config, build dependencies, start the HTTP server
 internal/config/      environment variables, validation, defaults
-internal/httpapi/     router, handlers, middleware
+internal/httpapi/     router, handlers, middleware (token, request ID, logging, body limit)
+internal/turn/        one conversation turn: history, Claude call, SSE events, saving
+internal/session/     in-memory session store with expiry and the size limit
+internal/claude/      small interface over the Anthropic Go SDK, plus a fake for tests
+internal/sse/         writes SSE events, flushes, sends the keep-alive comment
 api/openapi.yaml      the contract with the app
-prompts/system.md     the system prompt, loaded at start-up (Milestone 1)
+prompts/system.md     the system prompt, loaded at start-up
 docs/                 the plan and the list of decisions
 ```
-
-Milestone 1 adds `internal/turn`, `internal/session`, `internal/claude` and `internal/sse`.
 
 ## Problems and fixes
 
 | What you see | Likely cause | Fix |
 | --- | --- | --- |
 | The app cannot reach the gateway | Wrong address, or the phone is on another network | Check the address. For local use, the phone and the Mac must be on the same Wi-Fi. |
-| The gateway answers `401` (from Milestone 1) | The tokens do not match | Copy the token again. |
+| The gateway answers `401` | The tokens do not match | Copy the token again. |
+| The gateway answers `409` with `session_busy` | A turn of the same session is still running | Wait for `done` or `error`, or close the first stream. |
+| The gateway does not start: `GATEWAY_TOKEN must be at least 32 characters` | The token is too short | Create one with `openssl rand -hex 32`. |
 | The answer arrives all at once | A proxy buffers the stream | Turn off response buffering in the proxy. |

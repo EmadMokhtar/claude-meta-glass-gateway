@@ -11,12 +11,14 @@ It holds the Claude API key, keeps conversation history in memory, and streams a
 
 ## Status
 
-Milestone 0 is done: a server with only `GET /healthz`. Next: Milestone 1, text turns with Claude.
+Milestone 1 is built and waits for the human check: `POST /v1/turns` for text with SSE, sessions in memory,
+`DELETE /v1/sessions/{session_id}`. The next gateway milestone is 5, the optional image in `POST /v1/turns`.
 
 ## Commands
 
 - `make run`: run the gateway (loads `.env` when it exists)
-- `make test`: `go test -race` for all packages
+- `make test`: `go test -race` for all packages. The integration test in `internal/claude` runs only when
+  `ANTHROPIC_API_KEY` is set.
 - `make lint`: golangci-lint v2, config in `.golangci.yml`. The Makefile pins the version and builds it with
   `go run` and this module's Go toolchain, so no install is needed. golangci-lint refuses to lint code
   newer than the Go that built it. A shim from goenv or an old brew binary can fail for this reason.
